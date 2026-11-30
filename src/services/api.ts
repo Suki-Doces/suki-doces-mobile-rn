@@ -3,7 +3,7 @@ import { sessionStore } from './session';
 
 const getBaseUrl = () => {
   if (process.env.EXPO_PUBLIC_API_URL) {
-    return process.env.EXPO_PUBLIC_API_URL;
+    return process.env.EXPO_PUBLIC_API_URL.replace(/\/+$/, '');
   }
   // Emulador Android enxerga o localhost do computador em 10.0.2.2.
   return Platform.OS === 'android'
@@ -17,7 +17,13 @@ export const API_URL = getBaseUrl();
 const CLIENT_PLATFORM = 'mobile';
 
 /** Rotas de autenticação nunca tentam renovar o token (evita loop). */
-const AUTH_ROUTES = ['/usuario/login', '/usuario/registro', '/usuario/refresh', '/admin/login'];
+const AUTH_ROUTES = [
+  '/usuario/login',
+  '/usuario/registro',
+  '/usuario/refresh',
+  '/usuario/verificar-email',
+  '/admin/login',
+];
 
 export class ApiError extends Error {
   constructor(
@@ -72,7 +78,9 @@ function buildUrl(endpoint: string, params?: RequestOptions['params']) {
   if (params) {
     const searchParams = new URLSearchParams();
     Object.entries(params).forEach(([key, value]) => {
-      if (value !== undefined && value !== null) searchParams.append(key, String(value));
+      if (value !== undefined && value !== null && String(value).trim() !== '') {
+        searchParams.append(key, String(value));
+      }
     });
     const query = searchParams.toString();
     if (query) url += `?${query}`;
@@ -100,7 +108,6 @@ export function refreshAccessToken(): Promise<string | null> {
           body: JSON.stringify({ refreshToken: session.refreshToken }),
         });
         if (!response.ok) {
-          // Refresh expirado ou revogado: a sessão acabou.
           await sessionStore.clear();
           return null;
         }
@@ -124,12 +131,14 @@ export async function apiFetch<T>(endpoint: string, options: RequestOptions = {}
   const { params, headers, anonymous, ...restOptions } = options;
   const url = buildUrl(endpoint, params);
   const isAuthRoute = AUTH_ROUTES.some((route) => endpoint.startsWith(route));
+  const isFormData =
+    typeof FormData !== 'undefined' && restOptions.body instanceof FormData;
 
   const send = (token: string | null | undefined) => {
     const finalHeaders: Record<string, string> = {
-      'Content-Type': 'application/json',
       Accept: 'application/json',
       'X-Client-Platform': CLIENT_PLATFORM,
+      ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
       ...(headers as Record<string, string>),
     };
     if (token && !anonymous && !isAuthRoute) {
@@ -142,7 +151,12 @@ export async function apiFetch<T>(endpoint: string, options: RequestOptions = {}
   try {
     response = await send(sessionStore.get()?.accessToken);
     // Access token do NestJS dura 15 min: renova uma vez e repete a requisição.
-    if (response.status === 401 && !isAuthRoute && !anonymous && sessionStore.get()?.refreshToken) {
+    if (
+      response.status === 401 &&
+      !isAuthRoute &&
+      !anonymous &&
+      sessionStore.get()?.refreshToken
+    ) {
       const newToken = await refreshAccessToken();
       if (newToken) response = await send(newToken);
     }

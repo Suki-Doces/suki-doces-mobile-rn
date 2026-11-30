@@ -1,310 +1,276 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'expo-router';
-import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { CandyPlaceholderIcon } from '@/components/home/CandyPlaceholderIcon';
-import { Icon } from '@/components/ui/Icon';
-import { colors, gradients } from '@/constants/colors';
-import { quickProducts as fallbackProducts } from '@/constants/home';
-import type { QuickProduct, QuickTab } from '@/interfaces/home';
+import {
+  Alert,
+  type GestureResponderEvent,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { Button, ChipButton, StepperPill } from '@/components/ui/Button';
+import { ProductImage } from '@/components/ui/ProductImage';
+import { SectionTitle } from '@/components/ui/SectionTitle';
+import { colors } from '@/constants/colors';
+import { surfaces, typography } from '@/constants/theme';
+import type { ProductItem, QuickProduct, QuickTab } from '@/interfaces/home';
+import { cartAnimation } from '@/services/cartAnimation';
 import { cartStore } from '@/services/cartStore';
-import { productService } from '@/services/productService';
-import { sessionStore } from '@/services/session';
 
-export function ShortCatalog() {
+interface ShortCatalogProps {
+  bestSellers: ProductItem[];
+  newArrivals: ProductItem[];
+}
+
+export function ShortCatalog({ bestSellers, newArrivals }: ShortCatalogProps) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<QuickTab>('bestsellers');
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 768;
+
   const [quantities, setQuantities] = useState<Record<string, number>>({});
-  const [products, setProducts] = useState<QuickProduct[]>(fallbackProducts);
-  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+
+  const inStockBestSellers = useMemo<QuickProduct[]>(
+    () =>
+      bestSellers
+        .filter((item) => (item.stock ?? 0) > 0)
+        .slice(0, 6)
+        .map((item) => ({
+          id: `best-${item.id}`,
+          productId: item.productId,
+          name: item.name,
+          price: item.price,
+          priceValue: item.priceValue,
+          stock: item.stock,
+          image: item.image,
+          tab: 'bestsellers',
+        })),
+    [bestSellers],
+  );
+
+  const inStockNewArrivals = useMemo<QuickProduct[]>(
+    () =>
+      newArrivals
+        .filter((item) => (item.stock ?? 0) > 0)
+        .slice(0, 6)
+        .map((item) => ({
+          id: `new-${item.id}`,
+          productId: item.productId,
+          name: item.name,
+          price: item.price,
+          priceValue: item.priceValue,
+          stock: item.stock,
+          image: item.image,
+          tab: 'releases',
+        })),
+    [newArrivals],
+  );
+
+  const hasBestSellers = inStockBestSellers.length > 0;
+  const hasNewArrivals = inStockNewArrivals.length > 0;
+
+  const [activeTab, setActiveTab] = useState<QuickTab>(
+    hasBestSellers ? 'bestsellers' : 'releases',
+  );
 
   useEffect(() => {
-    productService
-      .getProducts()
-      .then((apiItems) => {
-        if (apiItems && apiItems.length > 0) {
-          const mapped: QuickProduct[] = apiItems.map((item, index) => ({
-            id: String(item.id),
-            productId: item.productId,
-            name: item.name,
-            price: item.price,
-            image: item.image,
-            tab: index % 2 === 0 ? 'bestsellers' : 'releases',
-          }));
-          setProducts(mapped);
-        }
-      })
-      .catch((err) => {
-        console.warn('Erro ao buscar produtos da API para o ShortCatalog, usando fallback:', err);
-      });
-  }, []);
+    if (activeTab === 'bestsellers' && !hasBestSellers && hasNewArrivals) {
+      setActiveTab('releases');
+    } else if (activeTab === 'releases' && !hasNewArrivals && hasBestSellers) {
+      setActiveTab('bestsellers');
+    }
+  }, [activeTab, hasBestSellers, hasNewArrivals]);
 
-  const visibleProducts = products.filter((item) => item.tab === activeTab);
+  const visibleProducts =
+    activeTab === 'bestsellers' ? inStockBestSellers : inStockNewArrivals;
 
   function getQty(id: string) {
     return quantities[id] ?? 1;
   }
 
-  function changeQty(id: string, delta: number) {
+  function changeQty(id: string, delta: number, maxStock?: number) {
     setQuantities((prev) => {
       const current = prev[id] ?? 1;
-      const next = Math.max(1, current + delta);
+      const limit = maxStock && maxStock > 0 ? maxStock : 99;
+      const next = Math.min(limit, Math.max(1, current + delta));
       return { ...prev, [id]: next };
     });
   }
 
-  async function handleBuy(product: QuickProduct) {
+  async function handleBuy(product: QuickProduct, event: GestureResponderEvent) {
     const qty = getQty(product.id);
-    if (!product.productId) {
-      Alert.alert('Indisponível', 'Este produto é só um exemplo. Conecte o app à API para comprar.');
-      return;
-    }
-    if (!sessionStore.get()) {
-      Alert.alert('Entre na sua conta', 'Faça login para adicionar produtos ao carrinho.', [
-        { text: 'Agora não', style: 'cancel' },
-        { text: 'Entrar', onPress: () => router.push('/login') },
-      ]);
-      return;
-    }
+    if (!product.productId) return;
+
+    const { pageX, pageY } = event.nativeEvent;
+    cartAnimation.fly({
+      startX: pageX,
+      startY: pageY,
+      image: product.image,
+      quantity: qty,
+    });
+
     try {
-      await cartStore.add(product.productId, qty);
-      Alert.alert('Carrinho', `${qty}x ${product.name} adicionado ao carrinho!`, [
-        { text: 'Continuar comprando', style: 'cancel' },
-        { text: 'Ver carrinho', onPress: () => router.push('/(tabs)/cart') },
-      ]);
+      await cartStore.add(
+        {
+          productId: product.productId,
+          name: product.name,
+          priceValue: product.priceValue,
+          image: product.image,
+          stock: product.stock,
+        },
+        qty,
+      );
     } catch (error) {
       Alert.alert('Não foi possível adicionar', (error as Error).message);
     }
   }
 
+  if (!hasBestSellers && !hasNewArrivals) return null;
+
   return (
-    <LinearGradient
-      colors={gradients.catalogContainer}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={styles.container}
-    >
-      <Text style={styles.heading}>Fazer uma compra rápida</Text>
+    <View style={styles.container}>
+      <SectionTitle title="Compra rápida" centered />
 
       <View style={styles.tabsRow}>
-        {(['bestsellers', 'releases'] as const).map((tab) => {
-          const isSelected = activeTab === tab;
-          const label = tab === 'bestsellers' ? 'Mais vendidos' : 'Lançamentos';
-          return (
-            <Pressable
-              key={tab}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: isSelected }}
-              onPress={() => setActiveTab(tab)}
-            >
-              {isSelected ? (
-                <LinearGradient
-                  colors={gradients.brandPink}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={styles.tabBtn}
-                >
-                  <Text style={[styles.tabText, styles.tabTextActive]}>{label}</Text>
-                </LinearGradient>
-              ) : (
-                <View style={styles.tabBtn}>
-                  <Text style={styles.tabText}>{label}</Text>
-                </View>
-              )}
-            </Pressable>
-          );
-        })}
+        {hasBestSellers ? (
+          <ChipButton
+            label="Mais vendidos"
+            active={activeTab === 'bestsellers'}
+            activeVariant="primary"
+            onPress={() => setActiveTab('bestsellers')}
+          />
+        ) : null}
+        {hasNewArrivals ? (
+          <ChipButton
+            label="Lançamentos"
+            active={activeTab === 'releases'}
+            activeVariant="primary"
+            onPress={() => setActiveTab('releases')}
+          />
+        ) : null}
       </View>
 
       <View style={styles.grid}>
         {visibleProducts.map((item) => {
           const qty = getQty(item.id);
-          const hasValidImage =
-            !!item.image &&
-            item.image.startsWith('http') &&
-            !failedImages[item.id];
 
           return (
             <View key={item.id} style={styles.card}>
               <Pressable
-                onPress={() => item.productId && router.push(`/product/${item.id}`)}
+                onPress={() => item.productId && router.push(`/product/${item.productId}`)}
               >
-                <View style={styles.iconBox}>
-                  {hasValidImage ? (
-                    <Image
-                      source={{ uri: item.image }}
+                <View style={styles.imageFrame}>
+                  <View style={styles.imageBox}>
+                    <ProductImage
+                      uri={item.image}
                       style={styles.productImage}
                       resizeMode="cover"
-                      onError={() =>
-                        setFailedImages((prev) => ({ ...prev, [item.id]: true }))
-                      }
+                      placeholderSize={46}
                     />
-                  ) : (
-                    <CandyPlaceholderIcon size={54} color="#6e7278" />
-                  )}
+                  </View>
                 </View>
 
-                <Text style={styles.productName} numberOfLines={2}>
-                  {item.name}
-                </Text>
+                <View style={styles.titleWrap}>
+                  <Text style={styles.productName} numberOfLines={2}>
+                    {item.name}
+                  </Text>
+                </View>
               </Pressable>
 
-              <Text style={styles.productPrice}>{item.price}</Text>
+              <View style={styles.cardBody}>
+                <Text style={typography.price}>{item.price}</Text>
 
-              <View style={styles.qtyRow}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Diminuir quantidade de ${item.name}`}
-                  style={styles.qtyBtn}
-                  onPress={() => changeQty(item.id, -1)}
-                >
-                  <Icon name="minus" size={13} color={colors.pink} />
-                </Pressable>
-                <Text style={styles.qtyValue}>{qty}</Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Aumentar quantidade de ${item.name}`}
-                  style={styles.qtyBtn}
-                  onPress={() => changeQty(item.id, 1)}
-                >
-                  <Icon name="plus" size={13} color={colors.pink} />
-                </Pressable>
+                <StepperPill
+                  value={qty}
+                  size="sm"
+                  borderRadius={10}
+                  fullWidth
+                  disableDecrement={qty <= 1}
+                  disableIncrement={item.stock !== undefined && qty >= item.stock}
+                  onDecrement={() => changeQty(item.id, -1, item.stock)}
+                  onIncrement={() => changeQty(item.id, 1, item.stock)}
+                />
+
+                <Button
+                  title={isTablet ? 'Comprar' : undefined}
+                  icon="cartAdd"
+                  iconSize={isTablet ? 17 : 20}
+                  accessibilityLabel={`Comprar ${item.name}`}
+                  variant="primary"
+                  size="sm"
+                  borderRadius={10}
+                  fullWidth
+                  onPress={(event) => handleBuy(item, event)}
+                />
               </View>
-
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Comprar ${item.name}`}
-                style={({ pressed }) => [pressed && styles.pressed]}
-                onPress={() => handleBuy(item)}
-              >
-                <LinearGradient
-                  colors={gradients.brandPink}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={styles.buyButton}
-                >
-                  <Text style={styles.buyButtonText}>Comprar</Text>
-                </LinearGradient>
-              </Pressable>
             </View>
           );
         })}
       </View>
-    </LinearGradient>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    marginHorizontal: 14,
-    paddingVertical: 22,
-    paddingHorizontal: 12,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: 'rgba(233, 34, 144, 0.12)',
-    gap: 14,
-  },
-  heading: {
-    color: colors.brown,
-    fontSize: 18,
-    fontWeight: '800',
-    textAlign: 'center',
+    marginHorizontal: 0,
+    paddingVertical: 16,
+    paddingHorizontal: 10,
+    backgroundColor: colors.pinkSurface,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: colors.borderPink,
+    gap: 12,
   },
   tabsRow: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: 10,
-  },
-  tabBtn: {
-    paddingVertical: 8,
-    paddingHorizontal: 18,
-    borderRadius: 20,
-    backgroundColor: colors.white,
-  },
-  tabText: {
-    color: colors.brown,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  tabTextActive: {
-    color: colors.white,
+    gap: 8,
   },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
-    rowGap: 12,
+    rowGap: 10,
   },
   card: {
-    width: '48.2%',
-    backgroundColor: colors.white,
+    ...surfaces.card,
+    width: '48.8%',
     borderRadius: 16,
-    padding: 12,
-    gap: 6,
-    shadowColor: colors.brown,
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 2,
+    padding: 0,
+    overflow: 'hidden',
   },
-  iconBox: {
-    height: 110,
+  imageFrame: {
+    padding: 4,
+    paddingBottom: 0,
+  },
+  imageBox: {
+    width: '100%',
+    aspectRatio: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#faf7f9',
+    backgroundColor: colors.pinkSoft,
     borderRadius: 12,
     overflow: 'hidden',
-    marginBottom: 6,
   },
   productImage: {
     width: '100%',
     height: '100%',
   },
-  productName: {
-    color: colors.brown,
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: '700',
-    minHeight: 32,
-  },
-  productPrice: {
-    color: colors.pink,
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  qtyRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderWidth: 1,
-    borderColor: colors.borderPink,
-    borderRadius: 12,
+  titleWrap: {
     paddingHorizontal: 8,
-    paddingVertical: 4,
-    marginTop: 2,
+    paddingTop: 6,
   },
-  qtyBtn: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+  productName: {
+    ...typography.cardTitle,
+    fontSize: 13.5,
+    lineHeight: 17,
+    minHeight: 34,
   },
-  qtyValue: {
-    color: colors.brown,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  buyButton: {
-    marginTop: 4,
-    paddingVertical: 8,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  buyButtonText: {
-    color: colors.white,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  pressed: {
-    opacity: 0.85,
+  cardBody: {
+    paddingHorizontal: 8,
+    paddingBottom: 8,
+    paddingTop: 4,
+    gap: 6,
   },
 });

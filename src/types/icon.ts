@@ -33,4 +33,7 @@ export type IconName =
   | 'userDanger'
   | 'moreHorizontal'
   | 'chevronLeft'
-  | 'chevronRight';
+  | 'chevronRight'
+  | 'filter'
+  | 'check'
+  | 'history';

@@ -18,7 +18,7 @@ export default function ContactScreen() {
   } = useContactForm();
 
   return (
-    <Screen keyboardShouldPersistTaps="handled">
+    <Screen safeTop={false} keyboardShouldPersistTaps="handled">
       <ContactHeading />
       <ContactCards />
       <ContactForm

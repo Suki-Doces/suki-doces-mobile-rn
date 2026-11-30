@@ -1,6 +1,5 @@
 import type { ContactFormValues } from '@/interfaces/contact';
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+import { isValidEmail, onlyDigits } from '@/lib/formatters';
 
 /** Retorna a mensagem do primeiro erro encontrado, ou `null` se estiver tudo certo. */
 export function validateContactForm({
@@ -12,11 +11,12 @@ export function validateContactForm({
   if (name.trim().length < 3) {
     return 'Informe seu nome completo (mínimo de 3 caracteres).';
   }
-  if (!EMAIL_PATTERN.test(email.trim())) {
-    return 'Informe um e-mail válido.';
+  const phoneDigits = onlyDigits(phone);
+  if (phoneDigits.length < 10 || phoneDigits.length > 11) {
+    return 'Informe um telefone válido com DDD (10 ou 11 dígitos).';
   }
-  if (phone.trim().length < 8) {
-    return 'Informe um telefone válido.';
+  if (!isValidEmail(email)) {
+    return 'Informe um e-mail válido.';
   }
   if (message.trim().length < 10) {
     return 'A mensagem precisa ter pelo menos 10 caracteres.';

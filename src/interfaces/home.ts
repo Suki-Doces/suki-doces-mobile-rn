@@ -1,5 +1,13 @@
 export type QuickTab = 'bestsellers' | 'releases';
 
+export type PartnerIconName = 'truck' | 'headset' | 'store';
+
+export interface PartnerFeature {
+  icon: PartnerIconName;
+  title: string;
+  description: string;
+}
+
 export interface ProductItem {
   id: string;
   productId?: number;
@@ -10,6 +18,7 @@ export interface ProductItem {
   stock?: number;
   image: string;
   category: string;
+  categoryId?: number | null;
 }
 
 export interface CarouselProduct {
@@ -18,6 +27,8 @@ export interface CarouselProduct {
   rankLabel: string;
   name: string;
   price: string;
+  priceValue?: number;
+  stock?: number;
   image?: string;
 }
 
@@ -26,6 +37,8 @@ export interface QuickProduct {
   productId?: number;
   name: string;
   price: string;
+  priceValue?: number;
+  stock?: number;
   image?: string;
   tab: QuickTab;
 }

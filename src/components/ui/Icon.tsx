@@ -94,7 +94,7 @@ const icons: Record<IconName, (s: StrokeProps) => ReactElement> = {
     />
   ),
 
-  close: (s) => <Path {...s} d="m14.5 9.5-5 5m0-5 5 5" />,
+  close: (s) => <Path {...s} strokeWidth={2} d="m17 7-10 10M7 7l10 10" />,
 
   location: (s) => (
     <G {...s}>
@@ -270,6 +270,22 @@ const icons: Record<IconName, (s: StrokeProps) => ReactElement> = {
 
   chevronRight: (s) => (
     <Path {...s} d="m9 5 2 2.333M9 19l6-7-1.5-1.75" />
+  ),
+
+  filter: (s) => (
+    <G {...s}>
+      <Path d="M4 6h16M7 12h10M10 18h4" />
+    </G>
+  ),
+
+  check: (s) => <Path {...s} strokeWidth={2.5} d="m5 12.5 4.5 4.5L19 7.5" />,
+
+  history: (s) => (
+    <G {...s}>
+      <Path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+      <Path d="M3 3v5h5" />
+      <Path d="M12 7v5l3 2" />
+    </G>
   ),
 };
 

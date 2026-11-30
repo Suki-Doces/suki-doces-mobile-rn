@@ -2,10 +2,6 @@ import { apiFetch } from './api';
 import { toProductItem, type ApiProduct } from './productService';
 import type { ProductItem } from '@/interfaces/home';
 
-/**
- * O carrinho do cliente logado fica no servidor (tabela carrinho), não no aparelho:
- * o que é adicionado no app aparece no carrinho do site e vice-versa.
- */
 export interface CartLine {
   /** ID do ITEM do carrinho (usado para alterar/remover), diferente do ID do produto. */
   id: number;
@@ -21,6 +17,7 @@ export interface Cart {
   shipping: number;
   total: number;
   freeShipping: boolean;
+  shippingCalculated: boolean;
   itemCount: number;
 }
 
@@ -36,6 +33,7 @@ interface ApiCart {
   frete: number;
   total: number;
   freteGratis: boolean;
+  freteCalculado: boolean;
   itemCount: number;
 }
 
@@ -45,29 +43,40 @@ export const EMPTY_CART: Cart = {
   shipping: 0,
   total: 0,
   freeShipping: false,
+  shippingCalculated: false,
   itemCount: 0,
 };
 
 function toCart(data: ApiCart): Cart {
+  const items: CartLine[] = (data.cartItems ?? []).map((line) => ({
+    id: line.id,
+    productId: line.id_produto,
+    quantity: line.quantidade,
+    total: Number(line.total) || 0,
+    product: toProductItem(line.produto),
+  }));
+  const itemCount = items.reduce((sum, line) => sum + line.quantity, 0);
+
   return {
-    items: (data.cartItems ?? []).map((line) => ({
-      id: line.id,
-      productId: line.id_produto,
-      quantity: line.quantidade,
-      total: Number(line.total) || 0,
-      product: toProductItem(line.produto),
-    })),
+    items,
     subtotal: Number(data.subtotal) || 0,
     shipping: Number(data.frete) || 0,
     total: Number(data.total) || 0,
-    freeShipping: !!data.freteGratis,
-    itemCount: data.itemCount ?? 0,
+    freeShipping: Boolean(data.freteGratis),
+    shippingCalculated: Boolean(data.freteCalculado),
+    itemCount,
   };
 }
 
 export const cartService = {
-  async get(): Promise<Cart> {
-    return toCart(await apiFetch<ApiCart>('/carrinho'));
+  async get(destination?: { estado?: string; cidade?: string }): Promise<Cart> {
+    return toCart(
+      await apiFetch<ApiCart>('/carrinho', {
+        params: destination
+          ? { estado: destination.estado, cidade: destination.cidade }
+          : undefined,
+      }),
+    );
   },
 
   async add(productId: number, quantity: number): Promise<void> {

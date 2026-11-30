@@ -1,7 +1,8 @@
 import { apiFetch } from './api';
+import { cartStore } from './cartStore';
 import { sessionStore, type Session, type SessionUser } from './session';
+import { userService } from './userService';
 
-/** Resposta de login/registro do NestJS (`token` é o mesmo valor de `accessToken`, legado). */
 export interface AuthResponse {
   message?: string;
   token?: string;
@@ -19,7 +20,6 @@ export interface RegisterPayload {
 
 export type RegisterResult =
   | { status: 'logged-in'; session: Session }
-  /** A API exige confirmar o e-mail antes do primeiro login. */
   | { status: 'verification-pending' };
 
 async function startSession(response: AuthResponse): Promise<Session> {
@@ -39,11 +39,14 @@ async function startSession(response: AuthResponse): Promise<Session> {
     },
   };
   await sessionStore.save(session);
-  return session;
+  await Promise.all([
+    cartStore.syncGuestCart().catch(() => undefined),
+    userService.syncSessionProfile().catch(() => undefined),
+  ]);
+  return sessionStore.get() ?? session;
 }
 
 export const authService = {
-  /** Mesmo login do site: a conta é única para os dois canais. */
   async login(email: string, password: string): Promise<Session> {
     const response = await apiFetch<AuthResponse>('/usuario/login', {
       method: 'POST',
@@ -59,7 +62,6 @@ export const authService = {
         nome: payload.nome.trim(),
         email: payload.email.trim(),
         senha: payload.senha,
-        // A API valida pelo menos 10 caracteres; enviamos só os dígitos.
         telefone: payload.telefone.replace(/\D/g, ''),
       }),
     });
@@ -71,13 +73,19 @@ export const authService = {
 
   async logout(): Promise<void> {
     const session = sessionStore.get();
+    userService.resetSyncState();
+    // Limpa o carrinho local e de visitante imediatamente antes de encerrar a sessão,
+    // evitando que produtos da conta atual sincronizem em outra conta.
+    await cartStore.clearOnLogout();
+
     if (session) {
-      // Revoga o refresh token no servidor (melhor esforço: a sessão local é apagada de qualquer jeito).
       await apiFetch('/usuario/logout', {
         method: 'POST',
         body: JSON.stringify({ refreshToken: session.refreshToken }),
       }).catch(() => undefined);
     }
+
     await sessionStore.clear();
+    await cartStore.clearOnLogout();
   },
 };

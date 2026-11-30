@@ -1,43 +1,50 @@
-import { useRef } from 'react';
-import { Animated, StyleSheet, View, type ScrollViewProps } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BrandHeader } from '@/components/layout/BrandHeader';
+import { useCallback, useRef } from 'react';
+import { ScrollView, StyleSheet, type ScrollViewProps } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '@/constants/colors';
 
-export function Screen({ children, contentContainerStyle, ...props }: ScrollViewProps) {
-  // Cria uma variável animada para monitorar a posição de rolagem
-  const scrollY = useRef(new Animated.Value(0)).current;
-  const insets = useSafeAreaInsets();
+interface ScreenProps extends ScrollViewProps {
+  /** Aplica SafeArea superior (use true em telas sem header nativo do Stack). */
+  safeTop?: boolean;
+}
+
+export function Screen({
+  children,
+  contentContainerStyle,
+  safeTop = true,
+  ...props
+}: ScreenProps) {
+  const scrollRef = useRef<ScrollView>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      scrollRef.current?.scrollTo({ y: 0, animated: false });
+    }, []),
+  );
 
   return (
-    <View style={styles.container}>
-      {/* O Header recebe o valor da rolagem */}
-      <BrandHeader scrollY={scrollY} />
-
-      <Animated.ScrollView
+    <SafeAreaView style={styles.container} edges={safeTop ? ['top'] : []}>
+      <ScrollView
+        ref={scrollRef}
         style={styles.scroll}
         showsVerticalScrollIndicator={false}
-        scrollEventThrottle={16} // Garante animação suave a 60fps
-        onScroll={Animated.event(
-          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-          { useNativeDriver: false } // false porque animaremos altura e tamanho de texto
-        )}
         contentContainerStyle={[
-          { paddingTop: insets.top + 120 }, // Espaço dinâmico para não esconder conteúdo atrás do header
-          contentContainerStyle
+          { paddingTop: safeTop ? 8 : 12, paddingBottom: 96 },
+          contentContainerStyle,
         ]}
         {...props}
       >
         {children}
-      </Animated.ScrollView>
-    </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.white,
+    backgroundColor: colors.background,
   },
   scroll: {
     flex: 1,

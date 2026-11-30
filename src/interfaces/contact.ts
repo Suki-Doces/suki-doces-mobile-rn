@@ -28,6 +28,7 @@ export interface ContactMessageItem {
   assunto: string;
   mensagem: string;
   data_criacao?: string;
+  data_resposta?: string | null;
   respondido?: boolean;
   resposta?: string | null;
 }

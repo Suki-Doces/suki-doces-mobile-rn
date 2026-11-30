@@ -1,14 +1,16 @@
-// Exemplo de aplicação imediata no components/home/PromoBannersSection.tsx
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { colors } from '@/constants/colors';
+import { Button } from '@/components/ui/Button';
+import { colors, gradients } from '@/constants/colors';
 
 export function PromoBannersSection() {
+  const router = useRouter();
+
   return (
     <View style={styles.adsFlavours}>
-      {/* .af-one: radial-gradient(50% 50% at 50% 50%, #81E8A8 0%, #67B992 100%) */}
       <LinearGradient
-        colors={['#81E8A8', '#67B992']}
+        colors={gradients.greenPromo}
         start={{ x: 0.2, y: 0.2 }}
         end={{ x: 0.9, y: 0.9 }}
         style={[styles.afBanner, styles.afOne]}
@@ -16,33 +18,34 @@ export function PromoBannersSection() {
         <View style={styles.afContent}>
           <Text style={styles.title}>100% natural</Text>
           <Text style={styles.subtitle}>Cremoso e saboroso. Opções sem lactose.</Text>
-          <Pressable
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.btnGlass, pressed && styles.pressed]}
-            onPress={() => Alert.alert('Sorvetes', 'Abrindo categoria Sorvetes (5)...')}
-          >
-            <Text style={styles.btnText}>Ver sorvetes</Text>
-          </Pressable>
+          <Button
+            title="Ver sorvetes"
+            variant="glass"
+            size="sm"
+            onPress={() =>
+              router.push({ pathname: '/(tabs)/catalog', params: { busca: 'sorvete' } })
+            }
+          />
         </View>
       </LinearGradient>
 
-      {/* .af-two: radial-gradient(50% 50% at 50% 50%, #FFCE92 0%, #FF7B00 100%) */}
       <LinearGradient
-        colors={['#FFCE92', '#FF7B00']}
+        colors={gradients.orangePromo}
         start={{ x: 0.2, y: 0.2 }}
         end={{ x: 0.9, y: 0.9 }}
         style={[styles.afBanner, styles.afTwo]}
       >
         <View style={styles.afContent}>
           <Text style={styles.title}>Frete grátis</Text>
-          <Text style={styles.subtitle}>Entrega rápida ao comprar até às 16h30.</Text>
-          <Pressable
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.btnGlass, pressed && styles.pressed]}
-            onPress={() => Alert.alert('Doces', 'Abrindo categoria Doces (1)...')}
-          >
-            <Text style={styles.btnText}>Ver doces</Text>
-          </Pressable>
+          <Text style={styles.subtitle}>
+            Em Diadema a partir de R$ 50 e na capital/ABC a partir de R$ 100.
+          </Text>
+          <Button
+            title="Ver doces"
+            variant="glass"
+            size="sm"
+            onPress={() => router.push('/(tabs)/catalog')}
+          />
         </View>
       </LinearGradient>
     </View>
@@ -50,18 +53,14 @@ export function PromoBannersSection() {
 }
 
 const styles = StyleSheet.create({
-  adsFlavours: {
-    margin: 20,
-    flexDirection: 'column',
-    alignItems: 'center',
-    gap: 4,
-  },
+  adsFlavours: { marginHorizontal: 16, flexDirection: 'column', gap: 6 },
   afBanner: {
     width: '100%',
-    height: 150,
+    minHeight: 148,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
+    paddingVertical: 18,
   },
   afOne: {
     borderTopLeftRadius: 20,
@@ -75,36 +74,7 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 20,
     borderBottomRightRadius: 20,
   },
-  afContent: {
-    alignItems: 'center',
-    gap: 8,
-  },
-  title: {
-    color: colors.white,
-    fontSize: 20,
-    fontWeight: '800',
-    textAlign: 'center',
-  },
-  subtitle: {
-    color: colors.white,
-    fontSize: 13,
-    textAlign: 'center',
-  },
-  btnGlass: {
-    marginTop: 2,
-    paddingHorizontal: 18,
-    paddingVertical: 8,
-    borderRadius: 18,
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.5)',
-  },
-  btnText: {
-    color: colors.white,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  pressed: {
-    opacity: 0.85,
-  },
+  afContent: { alignItems: 'center', gap: 8 },
+  title: { color: colors.white, fontSize: 20, fontWeight: '800', textAlign: 'center' },
+  subtitle: { color: colors.white, fontSize: 13, lineHeight: 18, textAlign: 'center' },
 });

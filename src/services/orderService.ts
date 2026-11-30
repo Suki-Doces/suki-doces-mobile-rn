@@ -14,8 +14,10 @@ export interface OrderItem {
 export interface Order {
   id_pedido: number;
   valor_total: number;
+  valor_frete: number;
   status: OrderStatus;
   metodo_pagamento: PaymentMethod | string | null;
+  id_cupom?: number | null;
   /** 'mobile' (feito no app), 'web' (feito no site) ou null (pedidos antigos). */
   origem: 'mobile' | 'web' | null;
   data_pedido: string;
@@ -27,11 +29,26 @@ export interface CheckoutLine {
   quantidade: number;
 }
 
+export interface DeliveryDestinationPayload {
+  estado: string;
+  cidade: string;
+}
+
 export interface CouponPreview {
   codigo: string;
-  tipo: string;
+  tipo: 'percentual' | 'fixo' | string;
   valor: number;
   valor_desconto: number;
+}
+
+const CANCELLATION_WINDOW_MS = 2 * 60 * 60 * 1000;
+
+/** Regra de domínio da API: não permite cancelar pedidos entregues, cancelados ou após 2 horas. */
+export function canCancelOrder(order: Order, now = Date.now()): boolean {
+  if (order.status === 'cancelado' || order.status === 'entregue') return false;
+  const createdMs = new Date(order.data_pedido).getTime();
+  if (Number.isNaN(createdMs)) return true;
+  return now - createdMs <= CANCELLATION_WINDOW_MS;
 }
 
 /** Chave única por tentativa de compra (o NestJS usa para não duplicar pedidos em reenvios). */
@@ -41,23 +58,24 @@ export function newIdempotencyKey(): string {
 }
 
 export const orderService = {
-  /**
-   * Finaliza a compra. Reenvie com a MESMA `idempotencyKey` se a rede falhar:
-   * o servidor devolve o pedido já criado em vez de cobrar de novo.
-   */
-  async checkout(
-    produtos: CheckoutLine[],
-    metodoPagamento: PaymentMethod,
-    idempotencyKey: string,
-    codigoCupom?: string,
-  ): Promise<Order> {
+  async checkout(input: {
+    produtos: CheckoutLine[];
+    metodoPagamento: PaymentMethod;
+    idempotencyKey: string;
+    enderecoEntrega: DeliveryDestinationPayload;
+    codigoCupom?: string;
+  }): Promise<Order> {
     const response = await apiFetch<{ mensagem: string; pedido: Order }>('/pedidos', {
       method: 'POST',
-      headers: { 'Idempotency-Key': idempotencyKey },
+      headers: { 'Idempotency-Key': input.idempotencyKey },
       body: JSON.stringify({
-        produtos,
-        metodo_pagamento: metodoPagamento,
-        ...(codigoCupom ? { codigo_cupom: codigoCupom } : {}),
+        produtos: input.produtos,
+        metodo_pagamento: input.metodoPagamento,
+        endereco_entrega: {
+          estado: input.enderecoEntrega.estado.trim().toUpperCase(),
+          cidade: input.enderecoEntrega.cidade.trim(),
+        },
+        ...(input.codigoCupom ? { codigo_cupom: input.codigoCupom.trim().toUpperCase() } : {}),
       }),
     });
     return response.pedido;
@@ -87,7 +105,8 @@ export const orderService = {
   async validateCoupon(codigo: string, subtotal: number): Promise<CouponPreview> {
     return apiFetch<CouponPreview>('/cupons/validar', {
       method: 'POST',
-      body: JSON.stringify({ codigo, subtotal }),
+      anonymous: true,
+      body: JSON.stringify({ codigo: codigo.trim().toUpperCase(), subtotal }),
     });
   },
 };

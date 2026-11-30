@@ -1,40 +1,68 @@
 import { StyleSheet, Text, View } from 'react-native';
-
+import { LoadingState } from '@/components/ui/LoadingState';
+import { SectionTitle } from '@/components/ui/SectionTitle';
 import { colors } from '@/constants/colors';
+import { surfaces, typography } from '@/constants/theme';
 import type { ContactMessageItem } from '@/interfaces/contact';
+import { formatDateTimeBR } from '@/lib/formatters';
 
 interface MessageHistoryCardProps {
   messages: ContactMessageItem[];
   isLoading?: boolean;
 }
 
+const SUBJECT_LABELS: Record<string, string> = {
+  duvida: 'Dúvida',
+  pedido: 'Sugestão',
+  sugestao: 'Sugestão',
+  reclamacao: 'Reclamação',
+  parceria: 'Parcerias',
+};
+
 export function MessageHistoryCard({ messages, isLoading }: MessageHistoryCardProps) {
   return (
-    <View style={styles.card}>
-      <Text style={styles.title}>Histórico de mensagens</Text>
+    <View style={[surfaces.card, styles.card]}>
+      <SectionTitle title="Histórico de mensagens" />
 
       {isLoading ? (
-        <Text style={styles.text}>Carregando mensagens...</Text>
+        <LoadingState variant="messages" message="Carregando histórico..." />
       ) : messages.length === 0 ? (
-        <Text style={styles.text}>
+        <Text style={typography.body}>
           Nenhuma mensagem enviada ainda. Envie uma mensagem no formulário acima!
         </Text>
       ) : (
         <View style={styles.list}>
-          {messages.map((item) => (
-            <View key={String(item.id_contato)} style={styles.item}>
-              <View style={styles.itemHeader}>
-                <Text style={styles.subject}>{item.assunto.toUpperCase()}</Text>
-                <Text style={styles.status}>
-                  {item.respondido ? 'Respondido' : 'Enviado'}
-                </Text>
+          {messages.map((item) => {
+            const sentAt = formatDateTimeBR(item.data_criacao);
+            const answeredAt = item.data_resposta ? formatDateTimeBR(item.data_resposta) : null;
+            const subjectLabel =
+              SUBJECT_LABELS[item.assunto.toLowerCase()] ?? item.assunto.toUpperCase();
+
+            return (
+              <View key={String(item.id_contato)} style={styles.item}>
+                <View style={styles.itemHeader}>
+                  <Text style={styles.subject}>{subjectLabel.toUpperCase()}</Text>
+                  <Text style={[styles.status, item.respondido && styles.statusDone]}>
+                    {item.respondido ? 'Respondido' : 'Enviado'}
+                  </Text>
+                </View>
+
+                <Text style={styles.timestamp}>Enviado em {sentAt.full}</Text>
+
+                <Text style={typography.body}>{item.mensagem}</Text>
+
+                {item.resposta ? (
+                  <View style={styles.replyBox}>
+                    <Text style={styles.replyTitle}>Resposta Suki Doces</Text>
+                    <Text style={styles.replyText}>{item.resposta}</Text>
+                    {answeredAt ? (
+                      <Text style={styles.replyTime}>Respondido em {answeredAt.full}</Text>
+                    ) : null}
+                  </View>
+                ) : null}
               </View>
-              <Text style={styles.message}>{item.mensagem}</Text>
-              {item.resposta ? (
-                <Text style={styles.reply}>Resposta Suki Doces: {item.resposta}</Text>
-              ) : null}
-            </View>
-          ))}
+            );
+          })}
         </View>
       )}
     </View>
@@ -43,65 +71,65 @@ export function MessageHistoryCard({ messages, isLoading }: MessageHistoryCardPr
 
 const styles = StyleSheet.create({
   card: {
-    marginTop: 28,
-    padding: 24,
-    borderRadius: 16,
-    backgroundColor: '#fff0facc',
-    shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 2,
-  },
-  title: {
-    color: colors.brown,
-    fontSize: 22,
-    lineHeight: 28,
-    fontWeight: '700',
-    marginBottom: 12,
-  },
-  text: {
-    color: colors.text,
-    fontSize: 15,
-    lineHeight: 21,
+    marginTop: 16,
+    marginHorizontal: 16,
+    gap: 12,
   },
   list: {
-    gap: 12,
+    gap: 10,
   },
   item: {
     padding: 14,
-    borderRadius: 12,
-    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    backgroundColor: colors.background,
     borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.08)',
+    borderColor: colors.borderPink,
+    gap: 6,
   },
   itemHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 6,
+    alignItems: 'center',
   },
   subject: {
     fontWeight: '700',
     color: colors.pink,
-    fontSize: 13,
+    fontSize: 12,
   },
   status: {
     fontSize: 12,
-    color: colors.brown,
+    color: colors.muted,
+    fontWeight: '700',
+  },
+  statusDone: {
+    color: colors.greenDark,
+  },
+  timestamp: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: colors.muted,
+  },
+  replyBox: {
+    marginTop: 4,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderPink,
+    gap: 3,
+  },
+  replyTitle: {
+    color: colors.brandBrown,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  replyText: {
+    color: colors.greenDark,
+    fontSize: 13.5,
+    lineHeight: 19,
     fontWeight: '600',
   },
-  message: {
-    color: colors.text,
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  reply: {
-    marginTop: 8,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(0,0,0,0.08)',
-    color: '#155724',
-    fontSize: 13,
-    fontStyle: 'italic',
+  replyTime: {
+    fontSize: 11,
+    color: colors.muted,
+    marginTop: 2,
   },
 });
