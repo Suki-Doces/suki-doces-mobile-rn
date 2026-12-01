@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import type { PickedImage } from '@/lib/imagePicker';
-import { apiFetch } from './api';
+import { apiFetch, apiUpload } from './api';
 import { sessionStore } from './session';
 
 export interface UserAddress {
@@ -193,12 +193,17 @@ export const userService = {
    * atualizando imediatamente a sessão local.
    */
   async uploadProfilePhoto(image: PickedImage): Promise<string | null> {
-    const current = sessionStore.get();
-    if (!current) {
-      throw new Error('Entre na sua conta para alterar a foto de perfil.');
+  const current = sessionStore.get();
+  if (!current) {
+    throw new Error('Entre na sua conta para alterar a foto de perfil.');
+  }
+
+  const buildFormData = async () => {
+    const formData = new FormData();
+    if (current.user.nome && current.user.nome.trim().length >= 2) {
+      formData.append('nome', current.user.nome.trim());
     }
 
-    const formData = new FormData();
     if (Platform.OS === 'web') {
       if (image.webFile) {
         formData.append('foto_perfil', image.webFile, image.fileName);
@@ -213,36 +218,36 @@ export const userService = {
         type: image.mimeType || 'image/jpeg',
       } as unknown as Blob);
     }
+    return formData;
+  };
 
-    if (current.user.nivel === 'admin') {
-      await apiFetch('/admin/configuracoes', {
-        method: 'PUT',
-        body: formData,
-      });
-      sessionProfileSyncInFlight = null;
-      await userService.syncSessionProfile();
-      return sessionStore.get()?.user.foto_perfil ?? null;
-    }
+  if (current.user.nivel === 'admin') {
+    await apiUpload('/admin/configuracoes', buildFormData, 'PUT');
+    sessionProfileSyncInFlight = null;
+    await userService.syncSessionProfile();
+    return sessionStore.get()?.user.foto_perfil ?? null;
+  }
 
-    const data = await apiFetch<{ user: UserProfile | null }>('/usuario/perfil', {
-      method: 'PUT',
-      body: formData,
+  const data = await apiUpload<{ user: UserProfile | null }>(
+    '/usuario/perfil',
+    buildFormData,
+    'PUT',
+  );
+
+  const newPhoto = data.user?.foto_perfil ?? null;
+  const latest = sessionStore.get();
+  if (latest && data.user) {
+    await sessionStore.save({
+      ...latest,
+      user: {
+        ...latest.user,
+        nome: data.user.nome || latest.user.nome,
+        foto_perfil: newPhoto,
+      },
     });
-
-    const newPhoto = data.user?.foto_perfil ?? null;
-    const latest = sessionStore.get();
-    if (latest && data.user) {
-      await sessionStore.save({
-        ...latest,
-        user: {
-          ...latest.user,
-          nome: data.user.nome || latest.user.nome,
-          foto_perfil: newPhoto,
-        },
-      });
-    }
-    return newPhoto;
-  },
+  }
+  return newPhoto;
+},
 
   async changePassword(senhaAtual: string, novaSenha: string): Promise<void> {
     await apiFetch('/usuario/senha', {

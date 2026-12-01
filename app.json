@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "Sk_ReactNative",
-    "slug": "Sk_ReactNative",
+    "name": "SukiDoces",
+    "slug": "SukiDoces",
     "scheme": "sukidoces",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -13,9 +13,7 @@
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./src/assets/images/android-icon-foreground.png",
-        "backgroundImage": "./src/assets/images/android-icon-background.png",
-        "monochromeImage": "./src/assets/images/android-icon-monochrome.png"
+        "foregroundImage": "./src/assets/images/icon.png"
       },
       "predictiveBackGestureEnabled": false,
       "permissions": [
@@ -23,7 +21,7 @@
       ]
     },
     "web": {
-      "favicon": "./src/assets/images/favicon.png"
+      "favicon": "./src/assets/images/icon.png"
     },
     "plugins": [
       "expo-router",
@@ -32,8 +30,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Permitir que a Suki Doces acesse suas fotos para definir sua foto de perfil.",
-          "cameraPermission": "Permitir que a Suki Doces use a câmera para tirar sua foto de perfil."
+          "photosPermission": "Permita que a SukiDoces acesse suas fotos para definir sua foto de perfil.",
+          "cameraPermission": "Permita que a SukiDoces use a câmera para tirar sua foto de perfil."
         }
       ]
     ],
@@ -45,9 +43,6 @@
         "asyncRoutes": {
           "web": true
         }
-      },
-      "eas": {
-        "projectId": "08845a1e-15dc-411a-a75c-96193c97ec4d"
       }
     }
   }

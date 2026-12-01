@@ -4,7 +4,46 @@ export interface PickedImage {
   uri: string;
   mimeType: string;
   fileName: string;
+  fileSize?: number;
   webFile?: File;
+}
+
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+
+function normalizePickedAsset(asset: {
+  uri: string;
+  mimeType?: string | null;
+  fileName?: string | null;
+  fileSize?: number | null;
+}): PickedImage {
+  if (asset.fileSize && asset.fileSize > MAX_UPLOAD_BYTES) {
+    throw new Error('A imagem escolhida passa de 5 MB. Escolha uma foto menor.');
+  }
+
+  const rawMime = (asset.mimeType || '').toLowerCase().trim();
+  const mimeType = rawMime.startsWith('image/') ? rawMime : 'image/jpeg';
+
+  const extFromMime = mimeType.split('/')[1]?.replace('jpeg', 'jpg') || 'jpg';
+  const rawName = (asset.fileName || '').trim();
+  const hasExt = /\.[a-z0-9]{2,5}$/i.test(rawName);
+  const fileName = rawName
+    ? hasExt
+      ? rawName
+      : `${rawName}.${extFromMime}`
+    : `perfil-${Date.now()}.${extFromMime}`;
+
+  // Garante prefixo file:// caso o Android devolva caminho absoluto sem esquema.
+  const uri =
+    asset.uri.startsWith('/') && !asset.uri.startsWith('//')
+      ? `file://${asset.uri}`
+      : asset.uri;
+
+  return {
+    uri,
+    mimeType,
+    fileName,
+    fileSize: asset.fileSize ?? undefined,
+  };
 }
 
 function pickImageOnWeb(): Promise<PickedImage | null> {
@@ -36,6 +75,7 @@ function pickImageOnWeb(): Promise<PickedImage | null> {
         uri,
         mimeType: file.type || 'image/jpeg',
         fileName: file.name || `perfil-${Date.now()}.jpg`,
+        fileSize: file.size,
         webFile: file,
       });
     };
@@ -75,15 +115,10 @@ export async function pickProfileImage(
       mediaTypes: ['images'],
       allowsEditing: true,
       aspect: [1, 1],
-      quality: 0.82,
+      quality: 0.7,
     });
     if (result.canceled || !result.assets?.[0]) return null;
-    const asset = result.assets[0];
-    return {
-      uri: asset.uri,
-      mimeType: asset.mimeType || 'image/jpeg',
-      fileName: asset.fileName || `perfil-${Date.now()}.jpg`,
-    };
+    return normalizePickedAsset(result.assets[0]);
   }
 
   const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -94,13 +129,8 @@ export async function pickProfileImage(
     mediaTypes: ['images'],
     allowsEditing: true,
     aspect: [1, 1],
-    quality: 0.82,
+    quality: 0.7,
   });
   if (result.canceled || !result.assets?.[0]) return null;
-  const asset = result.assets[0];
-  return {
-    uri: asset.uri,
-    mimeType: asset.mimeType || 'image/jpeg',
-    fileName: asset.fileName || `perfil-${Date.now()}.jpg`,
-  };
+  return normalizePickedAsset(result.assets[0]);
 }

@@ -172,3 +172,124 @@ export async function apiFetch<T>(endpoint: string, options: RequestOptions = {}
 
   return unwrapEnvelope<T>(body);
 }
+
+function isTokenExpiredOrExpiring(token: string, marginSeconds = 30): boolean {
+  try {
+    const part = token.split('.')[1];
+    if (!part) return false;
+    const base64 = part.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
+    const decoded =
+      typeof globalThis.atob === 'function' ? globalThis.atob(padded) : '';
+    if (!decoded) return false;
+    const payload = JSON.parse(decoded) as { exp?: number };
+    if (typeof payload.exp !== 'number') return false;
+    return payload.exp * 1000 <= Date.now() + marginSeconds * 1000;
+  } catch {
+    return false;
+  }
+}
+
+function sendMultipartXhr(
+  url: string,
+  method: 'POST' | 'PUT' | 'PATCH',
+  formData: FormData,
+  token: string | null,
+): Promise<{ status: number; body: unknown }> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(method, url);
+    xhr.timeout = 60_000;
+    xhr.setRequestHeader('Accept', 'application/json');
+    xhr.setRequestHeader('X-Client-Platform', CLIENT_PLATFORM);
+    if (token) {
+      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    }
+
+    xhr.onload = () => {
+      let parsed: unknown = {};
+      try {
+        parsed = xhr.responseText ? JSON.parse(xhr.responseText) : {};
+      } catch {
+        parsed = { message: xhr.responseText };
+      }
+      resolve({ status: xhr.status, body: parsed });
+    };
+
+    xhr.ontimeout = () => {
+      reject(
+        new ApiError(
+          'O servidor demorou para responder ao envio da foto. Tente novamente.',
+          0,
+          'timeout',
+        ),
+      );
+    };
+
+    xhr.onerror = () => {
+      reject(
+        new ApiError(
+          'Falha de rede ao enviar a imagem. Verifique sua conexão e tente novamente.',
+          0,
+          xhr.responseText || 'xhr_network_error',
+        ),
+      );
+    };
+
+    xhr.send(formData);
+  });
+}
+
+/**
+ * Upload multipart dedicado: renova o token antes de iniciar o stream (evitando
+ * corte TCP por 401 no Android) e usa XMLHttpRequest nativo no mobile.
+ */
+export async function apiUpload<T>(
+  endpoint: string,
+  buildFormData: () => Promise<FormData> | FormData,
+  method: 'POST' | 'PUT' | 'PATCH' = 'PUT',
+): Promise<T> {
+  const url = buildUrl(endpoint);
+  let token = sessionStore.get()?.accessToken ?? null;
+
+  if (token && isTokenExpiredOrExpiring(token) && sessionStore.get()?.refreshToken) {
+    token = (await refreshAccessToken()) ?? token;
+  }
+
+  const runOnce = async (authToken: string | null) => {
+    const formData = await buildFormData();
+
+    if (Platform.OS === 'web') {
+      const headers: Record<string, string> = {
+        Accept: 'application/json',
+        'X-Client-Platform': CLIENT_PLATFORM,
+      };
+      if (authToken) headers.Authorization = `Bearer ${authToken}`;
+      let response: Response;
+      try {
+        response = await fetch(url, { method, headers, body: formData });
+      } catch (error) {
+        throw new ApiError(errorMessage(null, 0), 0, error);
+      }
+      const body = await response.json().catch(() => ({}));
+      return { status: response.status, body };
+    }
+
+    return sendMultipartXhr(url, method, formData, authToken);
+  };
+
+  let result = await runOnce(token);
+
+  if (result.status === 401 && sessionStore.get()?.refreshToken) {
+    const newToken = await refreshAccessToken();
+    if (newToken) {
+      result = await runOnce(newToken);
+    }
+  }
+
+  if (result.status < 200 || result.status >= 300) {
+    throw new ApiError(errorMessage(result.body, result.status), result.status, result.body);
+  }
+
+  return unwrapEnvelope<T>(result.body);
+}
