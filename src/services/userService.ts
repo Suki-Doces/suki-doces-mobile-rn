@@ -250,12 +250,4 @@ export const userService = {
       body: JSON.stringify({ senhaAtual, novaSenha }),
     });
   },
-
-  async verifyEmail(token: string): Promise<void> {
-    await apiFetch('/usuario/verificar-email', {
-      method: 'GET',
-      anonymous: true,
-      params: { token: token.trim() },
-    });
-  },
 };

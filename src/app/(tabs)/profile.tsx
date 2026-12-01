@@ -38,7 +38,6 @@ const MENU_ITEMS: ProfileMenuItem[] = [
   { label: 'Meus Pedidos', icon: 'orders', route: '/orders', authOnly: true },
   { label: 'Fale Conosco', icon: 'mail', route: '/contact' },
   { label: 'Nossa História', icon: 'userData', route: '/history' },
-  { label: 'Verificar E-mail', icon: 'security', route: '/verify-email', authOnly: true },
 ];
 
 export default function ProfileScreen() {

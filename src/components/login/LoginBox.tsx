@@ -416,19 +416,6 @@ export function LoginBox({ redirectTo }: LoginBoxProps) {
             <Text style={styles.errorText}>{errorMessage}</Text>
           </View>
         ) : null}
-
-        {infoMessage ? (
-          <View style={styles.infoBox}>
-            <Text style={styles.infoText}>{infoMessage}</Text>
-            <Button
-              title="Inserir token de verificação"
-              variant="secondary"
-              size="sm"
-              onPress={() => router.push('/verify-email')}
-              style={styles.tokenBtn}
-            />
-          </View>
-        ) : null}
       </Animated.View>
     </View>
   );

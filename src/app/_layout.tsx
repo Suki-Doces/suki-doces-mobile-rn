@@ -26,7 +26,6 @@ export default function RootLayout() {
         <Stack.Screen name="profile-edit" options={{ title: 'Meus dados' }} />
         <Stack.Screen name="contact" options={{ title: 'Fale Conosco' }} />
         <Stack.Screen name="history" options={{ title: 'Nossa História' }} />
-        <Stack.Screen name="verify-email" options={{ title: 'Verificar E-mail' }} />
         <Stack.Screen name="login" options={{ presentation: 'modal', headerShown: false }} />
       </Stack>
 
