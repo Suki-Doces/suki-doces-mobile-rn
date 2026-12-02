@@ -40,7 +40,11 @@
         "asyncRoutes": {
           "web": true
         }
+      },
+      "eas": {
+        "projectId": "de78ba41-9ec2-4e38-a661-510a3693a208"
       }
-    }
+    },
+    "owner": "tiagoantunes-dev"
   }
 }
