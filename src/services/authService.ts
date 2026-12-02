@@ -18,6 +18,11 @@ export interface RegisterPayload {
   senha: string;
 }
 
+export interface ResetPasswordPayload {
+  email: string;
+  novaSenha: string;
+}
+
 export type RegisterResult =
   | { status: 'logged-in'; session: Session }
   | { status: 'verification-pending' };
@@ -69,6 +74,16 @@ export const authService = {
       return { status: 'verification-pending' };
     }
     return { status: 'logged-in', session: await startSession(response) };
+  },
+
+  async resetPassword(payload: ResetPasswordPayload): Promise<void> {
+    await apiFetch('/usuario/redefinir-senha', {
+      method: 'POST',
+      body: JSON.stringify({
+        email: payload.email.trim(),
+        novaSenha: payload.novaSenha,
+      }),
+    });
   },
 
   async logout(): Promise<void> {

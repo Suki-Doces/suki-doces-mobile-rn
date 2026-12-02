@@ -27,6 +27,7 @@ export default function RootLayout() {
         <Stack.Screen name="contact" options={{ title: 'Fale Conosco' }} />
         <Stack.Screen name="history" options={{ title: 'Nossa História' }} />
         <Stack.Screen name="login" options={{ presentation: 'modal', headerShown: false }} />
+        <Stack.Screen name="forgot-password" options={{ headerShown: false }} />
       </Stack>
 
       <AiChatModal />

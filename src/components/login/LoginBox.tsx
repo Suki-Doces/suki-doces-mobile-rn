@@ -27,6 +27,8 @@ type FocusedField =
 
 interface LoginBoxProps {
   redirectTo?: string;
+  passwordReset?: boolean;
+  prefillEmail?: string;
 }
 
 function formatPhoneMask(value: string): string {
@@ -40,7 +42,7 @@ function formatPhoneMask(value: string): string {
   return `(${digits.slice(0, 2)}) ${digits.slice(2, 3)} ${digits.slice(3, 7)}-${digits.slice(7, 11)}`;
 }
 
-export function LoginBox({ redirectTo }: LoginBoxProps) {
+export function LoginBox({ redirectTo, passwordReset, prefillEmail }: LoginBoxProps) {
   const router = useRouter();
 
   const [isLoginMode, setIsLoginMode] = useState<boolean>(true);
@@ -70,6 +72,16 @@ export function LoginBox({ redirectTo }: LoginBoxProps) {
   const pageTranslateY = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
+    if (!passwordReset) return;
+    setIsLoginMode(true);
+    setErrorMessage('');
+    setInfoMessage('Senha redefinida com sucesso!');
+    if (prefillEmail) {
+      setFormData((prev) => ({ ...prev, email: prefillEmail, senha: '' }));
+    }
+  }, [passwordReset, prefillEmail]);
+
+  useEffect(() => {
     Animated.spring(slideAnim, {
       toValue: isLoginMode ? 0 : 1,
       useNativeDriver: true,
@@ -93,6 +105,16 @@ export function LoginBox({ redirectTo }: LoginBoxProps) {
       }),
     ]).start();
   }, [isLoginMode, slideAnim, pageFadeAnim, pageTranslateY]);
+
+  function openForgotPassword() {
+    router.push({
+      pathname: '/forgot-password',
+      params: {
+        ...(formData.email.trim() ? { email: formData.email.trim() } : {}),
+        ...(redirectTo ? { redirect: redirectTo } : {}),
+      },
+    });
+  }
 
   function selectMode(loginMode: boolean) {
     if (loginMode === isLoginMode) return;
@@ -273,6 +295,15 @@ export function LoginBox({ redirectTo }: LoginBoxProps) {
               ]}
             />
 
+            <Pressable
+              accessibilityRole="link"
+              onPress={openForgotPassword}
+              hitSlop={8}
+              style={styles.forgotLink}
+            >
+              <Text style={styles.forgotLinkText}>Esqueci minha senha</Text>
+            </Pressable>
+
             <Button
               title={isLoading ? 'Aguarde...' : 'Entrar'}
               variant="primary"
@@ -411,6 +442,12 @@ export function LoginBox({ redirectTo }: LoginBoxProps) {
           </View>
         )}
 
+        {infoMessage ? (
+          <View style={styles.infoBox}>
+            <Text style={styles.infoText}>{infoMessage}</Text>
+          </View>
+        ) : null}
+
         {errorMessage ? (
           <View style={styles.errorBox}>
             <Text style={styles.errorText}>{errorMessage}</Text>
@@ -476,6 +513,15 @@ const styles = StyleSheet.create({
   },
   inputFocused: {
     borderColor: colors.pink,
+  },
+  forgotLink: {
+    alignSelf: 'flex-end',
+    marginBottom: 8,
+  },
+  forgotLinkText: {
+    color: colors.pink,
+    fontWeight: '800',
+    fontSize: 14,
   },
   submitBtn: {
     marginTop: 6,

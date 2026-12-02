@@ -9,7 +9,11 @@ import { typography } from '@/constants/theme';
 
 export default function LoginScreen() {
   const router = useRouter();
-  const { redirect } = useLocalSearchParams<{ redirect?: string }>();
+  const { redirect, reset, email } = useLocalSearchParams<{
+    redirect?: string;
+    reset?: string;
+    email?: string;
+  }>();
   const scrollRef = useRef<ScrollView>(null);
 
   useFocusEffect(
@@ -50,7 +54,7 @@ export default function LoginScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <LoginBox redirectTo={redirect} />
+          <LoginBox redirectTo={redirect} passwordReset={reset === '1'} prefillEmail={email} />
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

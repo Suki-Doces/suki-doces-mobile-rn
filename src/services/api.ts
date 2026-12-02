@@ -22,6 +22,7 @@ const AUTH_ROUTES = [
   '/usuario/registro',
   '/usuario/refresh',
   '/usuario/verificar-email',
+  '/usuario/redefinir-senha',
   '/admin/login',
 ];
 
