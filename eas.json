@@ -9,7 +9,13 @@
       "distribution": "internal"
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://sukidoces-backend-nestjs.onrender.com/suki-doces"
+      }
     },
     "production": {
       "autoIncrement": true

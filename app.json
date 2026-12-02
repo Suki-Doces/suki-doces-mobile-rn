@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "SukiDoces",
+    "name": "Suki Doces",
     "slug": "SukiDoces",
     "scheme": "sukidoces",
     "version": "1.0.0",
@@ -11,10 +11,7 @@
       "supportsTablet": true
     },
     "android": {
-      "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./src/assets/images/icon.png"
-      },
+      "package": "com.sukidoces.app",
       "predictiveBackGestureEnabled": false,
       "permissions": [
         "android.permission.RECORD_AUDIO"
